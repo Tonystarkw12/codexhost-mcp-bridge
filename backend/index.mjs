@@ -4,9 +4,10 @@
 // Runs inside the shared Host single-instance Node backend.
 
 import http from "node:http";
+import { spawn } from "node:child_process";
 
 const HOST = "127.0.0.1";
-const PORT = Number(process.env.CXHB_MCP_PORT || 0); // 0 = pick a free port
+const PORT = Number(process.env.CXHB_MCP_PORT || 47699); // fixed local port for the public tunnel
 const BRIDGE_ID = "codexhost-mcp-bridge";
 
 function toolSchemas() {
@@ -45,6 +46,46 @@ function toolSchemas() {
       }
     },
     {
+      name: "codexhost_threads",
+      description: "List CodexHost threads. Optional state filter: running, completed, all (default all). Returns threadId, title, status, harness, model.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          state: { type: "string", enum: ["running", "completed", "all"] },
+          limit: { type: "integer", minimum: 1, maximum: 100 }
+        },
+        additionalProperties: false
+      }
+    },
+    {
+      name: "codexhost_read_thread",
+      description: "Read a thread's messages: user messages and the agent's final reply per Turn (--view messages), or the latest Turn result (--view result). Returns verbatim text; tool calls and reasoning are omitted.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          threadId: { type: "string" },
+          view: { type: "string", enum: ["messages", "result"] }
+        },
+        required: ["threadId"],
+        additionalProperties: false
+      }
+    },
+    {
+      name: "codexhost_send_message",
+      description: "Send a message/instruction to a CodexHost thread (starts a new Turn). mode: steer (adjust the running Turn), mailbox (queued, delivered when free), plain (default, fails while busy), interrupt (cancel current Turn then send). Returns delivery info.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          threadId: { type: "string" },
+          message: { type: "string" },
+          mode: { type: "string", enum: ["plain", "steer", "mailbox", "interrupt"] },
+          watch: { type: "boolean" }
+        },
+        required: ["threadId", "message"],
+        additionalProperties: false
+      }
+    },
+    {
       name: "codexhost_show_host",
       description: "Bring up the CodexHost Desktop Shell on this machine (no-op on remote browsers).",
       inputSchema: { type: "object", properties: {}, additionalProperties: false }
@@ -61,8 +102,38 @@ function textResult(content) {
   return { content: [{ type: "text", text: JSON.stringify(content, null, 2) }] };
 }
 
+
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Run the codexhost CLI (the official control surface) and return parsed JSON.
+function runCli(args, opts) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("codexhost", args, {
+      cwd: (opts && opts.cwd) || process.cwd(),
+      env: process.env,
+      shell: false
+    });
+    const timer = setTimeout(() => child.kill("SIGTERM"), (opts && opts.timeout) || 120000);
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (c) => (stdout += c));
+    child.stderr.on("data", (c) => (stderr += c));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(stderr.trim() || "codexhost exited with code " + code));
+        return;
+      }
+      try {
+        resolve(stdout.trim().startsWith("{") || stdout.trim().startsWith("[") ? JSON.parse(stdout) : stdout);
+      } catch {
+        resolve(stdout);
+      }
+    });
+  });
 }
 
 async function pickActivity(ctx) {
@@ -109,6 +180,41 @@ async function handleTool(ctx, name, params) {
       }
       const meta = await ctx.harnesses.describe(harnessId);
       return textResult({ harnessId, found: Boolean(meta), meta: meta || null });
+    }
+    case "codexhost_threads": {
+      const state = safeParams.state || "all";
+      const limit = Math.min(100, Math.max(1, Number(safeParams.limit) || 25));
+      const list = await runCli(["thread", "list", "--limit", String(limit), "--format", "json"]);
+      const threads = Array.isArray(list.threads) ? list.threads : [];
+      const filtered = state === "all" ? threads : threads.filter((t) => t.status === state);
+      return textResult({ state, threads: filtered });
+    }
+    case "codexhost_read_thread": {
+      const threadId = safeParams.threadId;
+      if (typeof threadId !== "string" || !threadId) {
+        return { isError: true, content: [{ type: "text", text: "threadId is required" }] };
+      }
+      const view = safeParams.view === "result" ? "result" : "messages";
+      const out = await runCli(["thread", "read", threadId, "--view", view, "--format", "json"]);
+      return textResult(out);
+    }
+    case "codexhost_send_message": {
+      const threadId = safeParams.threadId;
+      const message = safeParams.message;
+      if (typeof threadId !== "string" || !threadId) {
+        return { isError: true, content: [{ type: "text", text: "threadId is required" }] };
+      }
+      if (typeof message !== "string" || !message.trim()) {
+        return { isError: true, content: [{ type: "text", text: "message is required" }] };
+      }
+      const args = ["thread", "send", threadId, "--message", message];
+      const mode = safeParams.mode || "plain";
+      if (mode === "steer") args.push("--steer", "true");
+      if (mode === "interrupt") args.push("--interrupt");
+      if (mode === "mailbox") args.push("--mailbox", "true");
+      if (safeParams.watch) args.push("--watch", "true", "--watch-timeout-ms", "60000");
+      const out = await runCli(args, { timeout: 120000 });
+      return textResult(out);
     }
     case "codexhost_show_host": {
       if (!ctx.windows || typeof ctx.windows.showHost !== "function") {
