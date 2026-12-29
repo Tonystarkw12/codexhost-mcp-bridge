@@ -4,6 +4,7 @@
 // Runs inside the shared Host single-instance Node backend.
 
 import http from "node:http";
+import fs from "node:fs";
 import { spawn } from "node:child_process";
 
 const HOST = "127.0.0.1";
@@ -107,7 +108,34 @@ function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-// Run the codexhost CLI (the official control surface) and return parsed JSON.
+// Official external-client MCP endpoint (registered via `codexhost client add`).
+// Preferred over the CLI: one HTTP POST per call, same semantics as Desktop.
+const MCP_TOKEN_FILE = "/home/tony/.codexhost/client-tokens/mcp-bridge.mjs";
+let mcpToken = null;
+function loadMcpToken() {
+  if (mcpToken !== null) return mcpToken;
+  try {
+    const src = fs.readFileSync(MCP_TOKEN_FILE, "utf8");
+    mcpToken = /token:\s*"([A-Za-z0-9_-]+)"/.exec(src)?.[1] || null;
+  } catch { mcpToken = null; }
+  return mcpToken;
+}
+async function mcpCall(method, params) {
+  const token = loadMcpToken();
+  if (!token) throw new Error("official MCP token missing; runCli fallback unavailable too");
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: params || {} });
+  const res = await fetch("http://127.0.0.1:4398/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + token },
+    body,
+    signal: AbortSignal.timeout(60000)
+  });
+  const json = await res.json();
+  if (json.error) throw new Error(json.error.message || "mcp error");
+  return json.result;
+}
+
+// Run the codexhost CLI (fallback control surface) and return parsed JSON.
 function runCli(args, opts) {
   return new Promise((resolve, reject) => {
     const child = spawn("codexhost", args, {
@@ -184,8 +212,11 @@ async function handleTool(ctx, name, params) {
     case "codexhost_threads": {
       const state = safeParams.state || "all";
       const limit = Math.min(100, Math.max(1, Number(safeParams.limit) || 25));
-      const list = await runCli(["thread", "list", "--limit", String(limit), "--format", "json"]);
-      const threads = Array.isArray(list.threads) ? list.threads : [];
+      let list;
+      try { list = await mcpCall("tools/call", { name: "thread_list", arguments: { limit } }); }
+      catch { list = await runCli(["thread", "list", "--limit", String(limit), "--format", "json"]); }
+      const text = list?.content?.[0]?.text ? JSON.parse(list.content[0].text) : list;
+      const threads = Array.isArray(text?.threads) ? text.threads : [];
       const filtered = state === "all" ? threads : threads.filter((t) => t.status === state);
       return textResult({ state, threads: filtered });
     }
@@ -195,7 +226,10 @@ async function handleTool(ctx, name, params) {
         return { isError: true, content: [{ type: "text", text: "threadId is required" }] };
       }
       const view = safeParams.view === "result" ? "result" : "messages";
-      const out = await runCli(["thread", "read", threadId, "--view", view, "--format", "json"]);
+      let out;
+      try { out = await mcpCall("tools/call", { name: "thread_read", arguments: { threadId, view } }); }
+      catch { out = await runCli(["thread", "read", threadId, "--view", view, "--format", "json"]); }
+      if (out?.content?.[0]?.text) out = JSON.parse(out.content[0].text);
       return textResult(out);
     }
     case "codexhost_send_message": {
@@ -213,7 +247,11 @@ async function handleTool(ctx, name, params) {
       if (mode === "interrupt") args.push("--interrupt");
       if (mode === "mailbox") args.push("--mailbox", "true");
       if (safeParams.watch) args.push("--watch", "true", "--watch-timeout-ms", "60000");
-      const out = await runCli(args, { timeout: 120000 });
+      let out;
+      try {
+        out = await mcpCall("tools/call", { name: "thread_send", arguments: { threadId, message, ...(mode === "steer" ? { steer: true } : mode === "interrupt" ? { interrupt: true } : mode === "mailbox" ? { mailbox: true } : {}) } });
+      } catch { out = await runCli(args, { timeout: 120000 }); }
+      if (out?.content?.[0]?.text) out = JSON.parse(out.content[0].text);
       return textResult(out);
     }
     case "codexhost_show_host": {

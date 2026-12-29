@@ -32,6 +32,8 @@ agy 回复 → codexhost_read_thread 读回消息 → 你的 Agent 总结分析
 
 `codexhost_send_message` 的 `mode`：plain（默认，忙碌时拒绝）、steer（调整运行中的 Turn）、mailbox（排队，空闲时投递）、interrupt（取消当前 Turn 再发）。返回 delivery 信息；用 read/wait 观察结果。
 
+**读写路径**：线程读/写优先走 CodexHost **官方外部客户端 MCP 端点**（`codexhost client add` 注册、dispatch 权限），`codexhost` CLI 作为兜底——与 Desktop 同一套语义。
+
 ## 安装
 
 1. 从 Releases 下载 `codexhost-mcp.zip`，或在 Desktop「设置 → 插件」/ Web「插件」工作区导入本仓库源码目录（`localDir` 指向仓库根）。
@@ -51,4 +53,4 @@ zip -r codexhost-mcp.zip . -x '*.git*'   # 打包（manifest.json 位于包根�
 
 ## 边界
 
-读取走 `ctx.activity` / `ctx.harnesses`；发指令走官方 `codexhost thread send` CLI（与 Desktop 相同的调整操作）；不绕过 Host API。
+读取走 `ctx.activity` / `ctx.harnesses`；写指令走官方 `codexhost thread send` CLI 或官方外部客户端 MCP（与 Desktop 相同的调整操作）；不绕过 Host API。
