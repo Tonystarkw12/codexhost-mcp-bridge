@@ -1,0 +1,25 @@
+/* CodexHost MCP Bridge — page styles. Only host-provided CSS variables. */
+:host { all: initial; }
+.cxhb-shell { font-family: var(--cx-page-font, system-ui, sans-serif); color: var(--cx-page-text); }
+.cxhb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.cxhb-head h1 { margin: 0; font-size: 20px; }
+.cxhb-sub { margin: 4px 0 0; color: var(--cx-page-text-muted); font-size: 13px; }
+.cxhb-endpoint { font-size: 12px; color: var(--cx-page-text-muted); background: var(--cx-page-surface); border: 1px solid var(--cx-page-border); border-radius: var(--cx-page-radius); padding: 8px 12px; max-width: 320px; word-break: break-all; }
+.cxhb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.cxhb-card { background: var(--cx-page-surface); border: 1px solid var(--cx-page-border); border-radius: var(--cx-page-radius); padding: 14px; }
+.cxhb-card h2 { margin: 0 0 10px; font-size: 14px; color: var(--cx-page-text-muted); font-weight: 600; }
+.cxhb-stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.cxhb-stat { font-size: 13px; color: var(--cx-page-text-muted); }
+.cxhb-stat b { color: var(--cx-page-text); font-size: 16px; margin-left: 4px; }
+.cxhb-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.cxhb-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--cx-page-border); font-size: 13px; }
+.cxhb-item:last-child { border-bottom: none; }
+.cxhb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cx-page-text-muted); flex: none; }
+.cxhb-dot.is-running { background: var(--cx-page-accent); }
+.cxhb-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cxhb-time { color: var(--cx-page-text-muted); font-size: 12px; flex: none; }
+.cxhb-empty { color: var(--cx-page-text-muted); font-size: 13px; padding: 8px 0; }
+.cxhb-code { background: var(--cx-page-bg); color: var(--cx-page-text); border: 1px solid var(--cx-page-border); border-radius: var(--cx-page-radius); padding: 12px; font-size: 12px; overflow-x: auto; margin: 8px 0 12px; }
+.cxhb-hint { margin: 0; font-size: 13px; color: var(--cx-page-text-muted); }
+.cxhb-copy { pointer-events: auto; background: var(--cx-page-accent); color: var(--cx-page-text); border: none; border-radius: var(--cx-page-radius); padding: 8px 16px; font-size: 13px; cursor: pointer; }
+.cxhb-copy:hover { opacity: 0.9; }

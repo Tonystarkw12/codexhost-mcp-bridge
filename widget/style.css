@@ -1,0 +1,9 @@
+/* Widget styles — pointer-events only on interactive areas. */
+.cxhb-widget { font-family: var(--cx-page-font, system-ui, sans-serif); color: var(--cx-page-text); background: var(--cx-page-surface); border: 1px solid var(--cx-page-border); border-radius: var(--cx-page-radius); padding: 10px 12px; width: 240px; }
+.cxhb-widget-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--cx-page-text-muted); margin-bottom: 8px; }
+.cxhb-widget-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cx-page-accent); flex: none; }
+.cxhb-widget-stats { display: flex; gap: 14px; font-size: 12px; color: var(--cx-page-text-muted); margin-bottom: 8px; }
+.cxhb-widget-stats b { color: var(--cx-page-text); }
+.cxhb-widget-row { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 0; overflow: hidden; }
+.cxhb-widget-row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cxhb-widget-empty { font-size: 12px; color: var(--cx-page-text-muted); }
