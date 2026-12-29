@@ -5,7 +5,7 @@
     "en": "CodexHost MCP Bridge",
     "zh-CN": "CodexHost MCP 桥接"
   },
-  "version": "1.2.0",
+  "version": "1.4.0",
   "description": {
     "en": "Expose CodexHost activity, sessions, notifications and harness metadata as MCP tools plus a real-time SSE stream, so other agents can read and monitor CodexHost.",
     "zh-CN": "将 CodexHost 的活动、会话、通知与 Harness 元数据暴露为 MCP 工具与实时 SSE 流，供其他 Agent 读取与监控 CodexHost。"
@@ -23,6 +23,8 @@
   "screenshots": [
     "assets/preview.png"
   ],
+  "author": "Tonystarkw12",
+  "repository": "https://github.com/Tonystarkw12/codexhost-mcp-bridge",
   "page": {
     "apiVersion": 1,
     "entry": "page/index.mjs",
