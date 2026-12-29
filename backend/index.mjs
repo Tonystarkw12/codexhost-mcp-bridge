@@ -333,6 +333,17 @@ export async function activate(ctx) {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/mcp") {
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache",
+        connection: "keep-alive"
+      });
+      const keepAlive = setInterval(() => sse(res, "ping", { t: Date.now() }), 15000);
+      req.on("close", () => clearInterval(keepAlive));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/info") {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(buildInfo()));
@@ -362,6 +373,25 @@ export async function activate(ctx) {
       req.on("end", async () => {
         try {
           const message = JSON.parse(body);
+          if (message.method === "initialize") {
+            res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+            res.end(JSON.stringify({
+              jsonrpc: "2.0",
+              id: message.id,
+              result: {
+                protocolVersion: "2025-06-18",
+                capabilities: { tools: { listChanged: false } },
+                serverInfo: { name: "codexhost-mcp-bridge", version: "1.3.0" },
+                instructions: "Read and monitor CodexHost activity, sessions and notifications (codexhost_status / codexhost_sessions / codexhost_notifications), and bidirectionally read thread messages (codexhost_read_thread) and send instructions to threads (codexhost_send_message). List threads with codexhost_threads."
+              }
+            }));
+            return;
+          }
+          if (message.method === "notifications/initialized") {
+            res.writeHead(202);
+            res.end();
+            return;
+          }
           if (message.method === "tools/list") {
             res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
             res.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { tools: toolSchemas() } }));
